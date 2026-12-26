@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import logoImg from './assets/logo.png';
 import heroBrideImg from './assets/hero-bride.jpg';
 import aboutMettildaImg from './assets/about-mettilda.jpg';
@@ -140,6 +140,63 @@ const WHY_POINTS = [
 
 export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const headerLogoRef = useRef(null);
+
+  const [introPhase, setIntroPhase] = useState(() => {
+    try {
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      return reducedMotion ? 'done' : 'hold';
+    } catch {
+      return 'done';
+    }
+  });
+
+  const [introTarget, setIntroTarget] = useState({ x: 0, y: 0, scale: 1 });
+
+  useLayoutEffect(() => {
+    if (introPhase === 'done' || !headerLogoRef.current) return;
+
+    const measureTarget = () => {
+      if (!headerLogoRef.current) return;
+      const rect = headerLogoRef.current.getBoundingClientRect();
+      if (rect.width === 0) return;
+
+      const targetCenterX = rect.left + rect.width / 2;
+      const targetCenterY = rect.top + rect.height / 2;
+      const viewportCenterX = window.innerWidth / 2;
+      const viewportCenterY = window.innerHeight / 2;
+
+      const startWidth = Math.min(window.innerWidth * 0.68, 270);
+      const scale = rect.width / startWidth;
+
+      setIntroTarget({
+        x: targetCenterX - viewportCenterX,
+        y: targetCenterY - viewportCenterY,
+        scale,
+      });
+    };
+
+    measureTarget();
+    window.addEventListener('resize', measureTarget);
+    return () => window.removeEventListener('resize', measureTarget);
+  }, [introPhase]);
+
+  useEffect(() => {
+    if (introPhase === 'done') return undefined;
+
+    const moveTimer = window.setTimeout(() => {
+      setIntroPhase('move');
+    }, 1200);
+
+    const doneTimer = window.setTimeout(() => {
+      setIntroPhase('done');
+    }, 2000);
+
+    return () => {
+      window.clearTimeout(moveTimer);
+      window.clearTimeout(doneTimer);
+    };
+  }, [introPhase === 'done']);
 
   useEffect(() => {
     const handleKeyDown = (event) => {
@@ -154,18 +211,52 @@ export default function App() {
   const closeMenu = () => setMenuOpen(false);
 
   return (
-    <div className="page-shell">
-      <header className="site-header">
-        <div className="header-inner">
-          <a href="#home" className="brand-link" aria-label="Mettilda Makeup Artistry home">
-            <img
-              src={logoImg}
-              alt="Mettilda Makeup Artistry"
-              className="brand-logo"
-              width="280"
-              height="129"
-            />
-          </a>
+    <>
+      {introPhase !== 'done' && (
+        <>
+          <div
+            className={`intro-backdrop ${introPhase === 'move' ? 'intro-backdrop--fading' : ''}`}
+            aria-hidden="true"
+          />
+          <img
+            src={logoImg}
+            alt=""
+            aria-hidden="true"
+            className="intro-logo"
+            width="560"
+            height="257"
+            style={
+              introPhase === 'move'
+                ? {
+                    transform: `translate(calc(-50% + ${introTarget.x}px), calc(-50% + ${introTarget.y}px)) scale(${introTarget.scale})`,
+                  }
+                : undefined
+            }
+          />
+        </>
+      )}
+
+      <div
+        className={`page-shell ${
+          introPhase === 'hold' ? 'page-shell--hidden' : 'page-shell--visible'
+        }`}
+      >
+        <header className="site-header">
+          <div className="header-inner">
+            <a
+              href="#home"
+              className={`brand-link ${introPhase !== 'done' ? 'brand-link--concealed' : ''}`}
+              aria-label="Mettilda Makeup Artistry home"
+            >
+              <img
+                ref={headerLogoRef}
+                src={logoImg}
+                alt="Mettilda Makeup Artistry"
+                className="brand-logo"
+                width="280"
+                height="129"
+              />
+            </a>
 
           <nav className="desktop-nav" aria-label="Primary navigation">
             {NAV_LINKS.map((link) => (
@@ -211,16 +302,6 @@ export default function App() {
         {/* 1. Home / Hero */}
         <section id="home" className="hero-section">
           <div className="hero-card">
-            {/* Subtle top ivory arch echoing the reference header overlap */}
-            <svg
-              className="hero-top-curve"
-              viewBox="0 0 1440 54"
-              preserveAspectRatio="none"
-              aria-hidden="true"
-            >
-              <path d="M0 0h1440v18C1080 54 360 54 0 18V0Z" fill="#FAF4EB" />
-            </svg>
-
             <div className="hero-media">
               <img
                 src={heroBrideImg}
@@ -244,18 +325,14 @@ export default function App() {
               </a>
             </div>
 
-            {/* Asymmetric curved bottom edge into the ivory canvas */}
-            <svg
-              className="hero-bottom-curve"
-              viewBox="0 0 1440 120"
-              preserveAspectRatio="none"
+            <img
+              src={lotusImg}
+              alt=""
               aria-hidden="true"
-            >
-              <path
-                d="M0 78C310 128 960 110 1440 12V120H0V78Z"
-                fill="#FAF4EB"
-              />
-            </svg>
+              className="hero-lotus-decor"
+              width="480"
+              height="409"
+            />
           </div>
 
           <div className="quick-highlights" aria-label="Featured services">
@@ -489,5 +566,6 @@ export default function App() {
         </div>
       </footer>
     </div>
+    </>
   );
 }
